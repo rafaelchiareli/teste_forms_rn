@@ -1,142 +1,149 @@
-
 import React, { useState } from 'react';
-import {
-    View, Text, TextInput, Button, Alert, ScrollView, KeyboardAvoidingView, Platform,
-    TouchableWithoutFeedback, Keyboard
-} from 'react-native';
+import { Alert, Button, Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
 
-const API_URL = "http://177.190.80.56/api/Employees"
+const API_URL = "http://0.0.0.0:5221/api/Employees"
 
 function validar(values) {
     const e = {};
-    if (!values.Nome?.trim()) e.Nome = "Nome Obrigatório";
-    if (!values.CPF.trim()) e.CPF = "Cpf Obrigatório";
-    if (!values.Email.trim()) e.Email = "Email Obrigatório";
-    if (!values.DataNascimento.trim()) e.DataNascimento = "DataNascimento Obrigatório";
-    if (!values.Cargo.trim()) e.Cargo = "Cargo Obrigatório";
+    if (!values.Nome.trim()) e.Nome = "O campo nome é obrigatório";
+    if (!values.Email.trim()) e.Email = "O campo email é obrigatório";
+    if (!values.CPF.trim()) e.CPF = "O campo CPF é obrigatório";
+    if (!values.DataNascimento.trim()) e.DataNascimento = "O campo DataNascimento é obrigatório";
+    if (!values.Cargo.trim()) e.Cargo = "O campo Cargo é obrigatório";
     return e;
-
 }
 
 export default function CadastroBasico() {
-    //estados para armazenar os valores, erros e se o componente foi "tocado"
+
     const [values, setValues] = useState({
         Nome: "", CPF: "", Email: "", DataNascimento: "", Cargo: ""
     });
     const [touched, setTouched] = useState({});
-    const [errors, setErrors] = useState({})
-    const [subminting, setSubmiting] = useState(false)
+    const [errors, setErrors] = useState({});
+    const [isSubminting, setIsSubmiting] = useState(false);
 
     function setField(field, val) {
-        setValues(v => ({ ...v, [field]: val }))
+        setValues(v => ({ ...v, [field]: val }));
     }
     function tocar(field) {
         setTouched(t => ({ ...t, [field]: true }))
     }
-    
-  async  function handleSubmnit(){
+
+    const show = f => touched[f] && errors[f];
+
+    async function handleSubmit() {
         const e = validar(values);
         setTouched({
             Nome: true, CPF: true, Email: true, DataNascimento: true, Cargo: true
         });
         setErrors(e);
-        if (Object.keys(e).length) {return;} 
-        try{
+        if (Object.keys(e).length) {
+
+            return;
+        };
+        try {
             const isoData = new Date(values.DataNascimento + "T00:00:00Z").toISOString();
-            const payload ={
-                nome: values.Nome.trim(),
-                cpf: values.CPF.trim(),
-                email: values.Email.trim(),
+
+            const payload = {
+                nome: values.Nome,
+                cpf: values.CPF,
+                email: values.Email,
                 dataNascimento: isoData,
-                cargo: values.Cargo.trim()
+                cargo: values.Cargo
             };
 
-            const resp = await fetch(API_URL, {
-                method: "POST",
-                headers:{"Content-Type": "application/json"},
-                body: JSON.stringify(payload)
-            });
-            if (!resp.ok){
-                throw new Error(`Erro ${resp.status}`);
+    const resp = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+            const text = await resp.text(); // lê sempre a resposta crua
 
+            // logs pra debug
+            console.log("Status da API:", resp.status);
+            console.log("Resposta da API (raw):", text);
+
+            // tenta parsear como JSON (se for válido)
+            try {
+                const json = JSON.parse(text);
+                console.log("Resposta da API (JSON):", json);
+            } catch {
+                console.log("Resposta não é JSON válido.");
             }
-            Alert.alert("Dados Cadastrados com sucesso");
-            
-        }catch(err){
-            console.log("Erro", err);
-            Alert.alert("Erro ao salvar");
+
+            if (!resp.ok) {
+                throw new Error(`Erro ${resp.status}: ${text}`);
+            }
+
+            Alert.alert("Sucesso", "Funcionário cadastrado!");
+            setValues({ Nome: "", Cpf: "", Email: "", DataNascimento: "", Cargo: "" });
+            setTouched({});
+            setErrors({});
+        } catch (err) {
+            console.error("Erro no fetch:", err);
+            Alert.alert("Erro ao salvar", String(err.message || err));
+        } finally {
+            setSubmitting(false);
         }
-        finally{
-            setSubmiting(false)
-        }
-    
+
+
+
+
 
     }
 
-    const show = f => touched[f] && errors[f];
-
-   
-
-  
-
     return (
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, paddingTop: 60 }}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, marginTop: 60 }}>
             <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-                <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+                <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
                     <Text>Nome</Text>
                     <TextInput
                         value={values.Nome}
-                        onChangeText={(v) => setField("Nome", v)}
+                        onChangeText={(t) => setField("Nome", t)}
                         onBlur={() => tocar("Nome")}
-                        placeholder='Nome Completo'
-                        style={{ borderWidth: 1, padding: 10, borderRadius: 8 , borderBlockColor: show("Nome") ? "red": "#ccc" }}>
-                    </TextInput>
-                    {show("Nome") ? <Text style={{color: 'red'}}>{errors.Nome}</Text> : null}
+                        placeholder='Nome completo'
+                        style={{ borderWidth: 1, padding: 10, borderRadius: 8, borderColor: show("Nome") ? 'red' : "#ccc" }} />
+                    {show("Nome") ? <Text style={{ color: 'red' }}>{errors.Nome}</Text> : null}
                     <Text>CPF</Text>
                     <TextInput
                         value={values.CPF}
+                        onChangeText={(t) => setField("CPF", t)}
+                        onBlur={() => tocar("CPF")}
+                        placeholder='Somente números'
                         keyboardType='numeric'
                         maxLength={11}
-                        onChangeText={(v) => setField("CPF", v)}
-                        onBlur={() => tocar("CPF")}
-                        placeholder='Informe o CPF'
-                        style={{ borderWidth: 1, padding: 10, borderRadius: 8 , borderBlockColor: show("CPF") ? "red": "#ccc"}}>
-                    </TextInput>
-                     {show("CPF") ? <Text style={{color: 'red'}}>{errors.Nome}</Text> : null}
+                        style={{ borderWidth: 1, padding: 10, borderRadius: 8, borderColor: show("CPF") ? 'red' : "#ccc" }} />
+                    {show("CPF") ? <Text style={{ color: 'red' }}>{errors.CPF}</Text> : null}
                     <Text>Email</Text>
                     <TextInput
                         value={values.Email}
-                        onChangeText={(v) => setField("Email", v)}
+                        onChangeText={(t) => setField("Email", t)}
                         onBlur={() => tocar("Email")}
-                        placeholder='Informe o email'
-                        style={{ borderWidth: 1, padding: 10, borderRadius: 8 , borderBlockColor: show("Email") ? "red": "#ccc"}}>
-                    </TextInput>
-                        {show("Email") ? <Text style={{color: 'red'}}>{errors.Nome}</Text> : null}
-                    <Text>Data Nascimento - yyyy-MM-dd</Text>
+                        placeholder='Informe o e-mail'
+                        style={{ borderWidth: 1, padding: 10, borderRadius: 8, borderColor: show("Email") ? 'red' : "#ccc" }} />
+                    {show("Email") ? <Text style={{ color: 'red' }}>{errors.Email}</Text> : null}
+                    <Text>Data de Nascimento</Text>
                     <TextInput
                         value={values.DataNascimento}
-                        onChangeText={(v) => setField("DataNascimento", v)}
+                        onChangeText={(t) => setField("DataNascimento", t)}
                         onBlur={() => tocar("DataNascimento")}
-                        placeholder='Data de Nascimento'
-                        style={{ borderWidth: 1, padding: 10, borderRadius: 8,  borderBlockColor: show("DataNascimento") ? "red": "#ccc" }}>
-                    </TextInput>
-                      {show("DataNascimento") ? <Text style={{color: 'red'}}>{errors.Nome}</Text> : null}
+                        placeholder='Formato: yyyy-MM-dd'
+                        style={{ borderWidth: 1, padding: 10, borderRadius: 8, borderColor: show("DataNascimento") ? 'red' : "#ccc" }} />
+                    {show("DataNascimento") ? <Text style={{ color: 'red' }}>{errors.DataNascimento}</Text> : null}
                     <Text>Cargo</Text>
                     <TextInput
                         value={values.Cargo}
-                        onChangeText={(v) => setField("Cargo", v)}
+                        onChangeText={(t) => setField("Cargo", t)}
                         onBlur={() => tocar("Cargo")}
-                        placeholder='informe o cargo'
-                        style={{ borderWidth: 1, padding: 10, borderRadius: 8 ,
-                             borderBlockColor: show("Cargo") ? "red": "#ccc"
-                        }}>
-                    </TextInput>
-                       {show("Cargo") ? <Text style={{color: 'red'}}>{errors.Nome}</Text> : null} 
-                       <Button onPress={handleSubmnit} title={subminting ? "Enviando" : "Salvar"} ></Button>
+                        placeholder='Informe o Cargo'
+                        style={{ borderWidth: 1, padding: 10, borderRadius: 8, borderColor: show("Cargo") ? 'red' : "#ccc" }} />
+                    {show("Cargo") ? <Text style={{ color: 'red' }}>{errors.Cargo}</Text> : null}
+
+                    <Button title="Salvar" onPress={handleSubmit} />
+
                 </ScrollView>
             </TouchableWithoutFeedback>
         </KeyboardAvoidingView>
-    )
-
-
+    );
 }
+
